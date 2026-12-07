@@ -17,17 +17,33 @@ fn run(
   let seen = Set([])
   let mut rest = options
   while !rest.is_empty() {
-    let flag = rest[0]
+    let token = rest[0]
+    let inline_route = token.has_prefix("--route=")
+    let flag = if inline_route { "--route" } else { token }
     if seen.contains(flag) {
       raise @gtfs.Invalid("Repeated option: " + flag)
     }
     seen.insert(flag)
+    if inline_route {
+      let value = token[8:]
+      if value.trim().is_empty() {
+        raise @gtfs.Invalid("Missing value for --route")
+      }
+      route = Some(value.to_owned())
+      rest = rest[1:]
+      continue
+    }
     match rest {
       ["--regular-only", .. tail] => {
         regular = true
         rest = tail
       }
       ["--route", value, .. tail] => {
+        if value.trim().is_empty() || value.has_prefix("--") {
+          raise @gtfs.Invalid(
+            "Missing value for --route (use --route=ID for IDs beginning with --)",
+          )
+        }
         route = Some(value)
         rest = tail
       }

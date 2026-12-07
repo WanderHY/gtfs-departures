@@ -2,16 +2,18 @@
 
 import datetime as dt
 import json
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "_build/js/release/build/cmd/main/main.js"
 
 
-def run(stop, date, start, *options, status=0):
+def run(stop, date, start, *options, status=0, feed=ROOT / "examples/demo"):
     result = subprocess.run(
-        ["node", str(CLI), str(ROOT / "examples/demo"), stop, date, start, *options],
+        ["node", str(CLI), str(feed), stop, date, start, *options],
         capture_output=True, encoding="utf-8", timeout=15,
     )
     assert result.returncode == status, (date, result.stdout, result.stderr)
@@ -36,6 +38,25 @@ assert "Unknown stop_id" in run("missing", "20261207", "0:00:00", status=2)
 station = ("CENTRAL", "20261207", "08:00:00")
 assert [d["trip_id"] for d in run(*station, "--route", "R1", "--regular-only", "--until", "08:05:00")] == ["day"]
 assert len(run(*station, "--limit", "1")) == 1
+assert run(*station, "--route=R1") == run(*station, "--route", "R1")
+assert "Missing value for --route" in run(*station, "--route", "--regular-only", status=2)
+assert "Missing value for --route" in run(*station, "--route=", status=2)
+assert "Repeated option" in run(*station, "--route=R1", "--route", "R1", status=2)
+with tempfile.TemporaryDirectory() as directory:
+    feed = Path(directory) / "feed"
+    shutil.copytree(ROOT / "examples/demo", feed)
+    for name in ["routes.txt", "trips.txt"]:
+        path = feed / name
+        path.write_text(path.read_text(encoding="utf-8").replace("R1", "--regular-only"), encoding="utf-8")
+    times = feed / "stop_times.txt"
+    times.write_text("trip_id,stop_id,stop_sequence,arrival_time,departure_time,timepoint\n"
+                     "day,A,2,08:02:00,08:02:00,1\nday,A2,1,08:01:00,08:01:00,0\n", encoding="utf-8")
+    filtered = run(*station, "--route=--regular-only", feed=feed)
+    assert [(d["stop_id"], d["timepoint"]) for d in filtered] == [("A2", 0), ("A", 1)]
+    with times.open("a", encoding="utf-8") as stream:
+        stream.write("day,B,3,08:00:00,,0\n")
+    error = run(*station, feed=feed, status=2)
+    assert "stop_times.txt:4" in error and "day" in error and "stop_sequence 3" in error
 assert run(*station, "--limit", "0") == run(*station, "--route", "missing") == []
 for args in [("--until",), ("--until", "7:59:59"), ("--limit", "-1"), ("--limit", "2147483648"),
              ("--Regular",), ("--route",), ("--regular-only", "--regular-only")]:

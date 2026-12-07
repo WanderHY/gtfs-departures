@@ -135,6 +135,29 @@ test "regular boarding excludes phone and driver arrangements before counting re
 }
 
 ///|
+test "preserve estimated, exact and unspecified times on the station board" {
+  let files = sample()
+  let header = "trip_id,stop_id,stop_sequence,arrival_time,departure_time,timepoint\n"
+  files["stops.txt"] = "stop_id,location_type,parent_station\nH,1,\n01,0,H\n02,0,H"
+  files["stop_times.txt"] = header +
+    "B,01,1,8:00:00,8:00:00,0\nB,02,2,8:01:00,8:01:00,1\nB,01,3,,8:02:00,"
+  let rows = @self.load(files).departures("H", "20261207", "08:00:00")
+  assert_eq(rows.map(d => d.timepoint), [Some(0), Some(1), None])
+  for invalid in ["B,01,1,8:00:00,,1", "B,01,1,,8:00:00,1", "B,01,1,,,9"] {
+    files["stop_times.txt"] = header + invalid
+    let message = try {
+      ignore(@self.load(files))
+      ""
+    } catch {
+      Invalid(msg) => msg
+    }
+    assert_true(
+      message.contains("stop_times.txt:2:") && message.contains("timepoint"),
+    )
+  }
+}
+
+///|
 test "inclusive boundary past midnight and no pickup at terminal" {
   let board = @self.load(sample())
   let late = board.departures("01", "20261207", "25:10:00")
@@ -162,6 +185,34 @@ test "compare arrivals and departures numerically across midnight at one stop" {
   assert_true(
     message.contains("stop_times.txt:2: departure_time precedes arrival_time"),
   )
+}
+
+///|
+test "trip chronology follows numeric sequence including untimed and arrival-only stops" {
+  let files = sample()
+  let header = "trip_id,stop_id,stop_sequence,arrival_time,departure_time,pickup_type\n"
+  let first = "B,01,2,,23:59:00,0\nB,02,9,,,0"
+  files["stop_times.txt"] = header +
+    "B,01,33,24:01:00,24:01:00,0\nB,02,10,23:59:00,,1\n" +
+    first
+  let rows = @self.load(files).departures("01", "20261207", "23:00:00")
+  assert_eq(rows.map(d => d.stop_sequence), [2, 33])
+  for
+    (last, detail) in [
+      ("B,02,10,00:01:00,,1", "goes backwards"),
+      ("B,02,10,,00:01:00,1", "goes backwards"),
+      ("B,02,10,99:99:99,,1", "arrival_time"),
+      ("B,02,9,,,1", "duplicate"),
+    ] {
+    files["stop_times.txt"] = header + first + "\n" + last
+    let message = try {
+      ignore(@self.load(files))
+      ""
+    } catch {
+      Invalid(msg) => msg
+    }
+    assert_true(message.contains(detail))
+  }
 }
 
 ///|

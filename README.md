@@ -27,7 +27,7 @@ moon run cmd/main -- examples/demo CENTRAL 20261207 08:00:00
 moon run cmd/main -- examples/demo CENTRAL 20261207 08:00:00 --route R1 --until 08:05:00 --regular-only --limit 1
 ```
 
-起始时刻包含在结果中，结束时刻排除。已知站点当日没有符合条件的班次时返回空数组。站点未知、参数或数据错误时，诊断写入标准错误，退出码为 2。
+起始时刻包含在结果中，结束时刻排除。线路 ID 以 `--` 开头时，用 `--route=ID` 传入。已知站点当日没有符合条件的班次时返回空数组。站点未知、参数或数据错误时，诊断写入标准错误，退出码为 2。
 
 ## 在 MoonBit 中使用
 
@@ -45,6 +45,9 @@ fn next_two(files : Map[String, String]) -> Array[@gtfs.Departure] raise @gtfs.F
 输入包括 `stops.txt`、`trips.txt`、`stop_times.txt`，以及 `calendar.txt` 和 `calendar_dates.txt` 中至少一份。日期例外覆盖每周日历，也支持只用日期例外列出运营日。传入完整文件映射，以便检测按发车间隔运营的班次。提供 `routes.txt` 时会验证行程引用的线路；同一站次同时给出到站与发车时间时会检查先后顺序。
 
 ## 查询约定
+
+- 每条结果保留原始 `timepoint`。值为 `0` 表示估算时间，站牌可显示“约 08:05”；`1` 表示精确的计划时间；空值表示该行未标注。整份数据均未标注时，规范约定按精确计划时间处理。[GTFS stop_times.txt](https://gtfs.org/documentation/schedule/reference/#stop_timestxt)
+- 加载时按同一行程的数值站序核对所有已填写的到发时刻，包括仅下车站、仅填写到站时间的站次，以及中间隔有空白时刻的站次。相邻站允许同一时刻。时间倒退会报告源行、行程和站序；CSV 文件行可以乱序。
 
 - 按 GTFS **运营日**查询。要取前一运营日在次日凌晨的夜班，传入前一运营日和 `24:xx:xx`。接口接受时刻表时间，墙上时钟或 UTC 的转换由调用者处理。
 - 用站台 ID 查询单个站台，用车站 ID（`location_type=1`）汇总其直接下属站台。入口、通道节点和站台内上车区域不会产生额外班次。同一行程多次停靠会保留各自站序。站台关系参考 [Transitland 的层级说明](https://www.transit.land/documentation/concepts/stops) 和 [GTFS stops.txt 规范](https://gtfs.org/documentation/schedule/reference/#stopstxt)。

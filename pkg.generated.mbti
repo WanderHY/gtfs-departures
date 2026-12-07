@@ -26,6 +26,7 @@ pub struct Departure {
   departure_time : String
   seconds_since_start : Int32
   pickup_type : Int32
+  timepoint : Int32?
 }
 
 #derive(Eq, @debug.Debug, @json.ToJson)

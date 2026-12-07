@@ -39,6 +39,15 @@ priv struct Day {
 }
 
 ///|
+fn optional_seconds(value : String, context : String) -> Int32? raise FeedError {
+  if value.is_empty() {
+    None
+  } else {
+    Some(seconds(value, context))
+  }
+}
+
+///|
 fn day(value : String, context : String) -> Day raise FeedError {
   if value.length() != 8 {
     raise Invalid("\{context}: expected YYYYMMDD")

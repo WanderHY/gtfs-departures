@@ -11,6 +11,8 @@ pub struct Departure {
   departure_time : String
   seconds_since_start : Int32
   pickup_type : Int32
+  /// Raw GTFS timepoint: 0 approximate, 1 exact, None unspecified.
+  timepoint : Int32?
 }
 
 ///|
@@ -60,7 +62,41 @@ priv struct Trip {
   route : String
   service : String
   headsign : String
-  sequences : Set[Int32]
+  visits : Array[Visit]
+}
+
+///|
+priv struct Visit {
+  sequence : Int32
+  line : Int32
+  arrival : Int32?
+  departure : Int32?
+}
+
+///|
+fn Trip::check_order(self : Trip, id : String) -> Unit raise FeedError {
+  self.visits.sort_by((a, b) => a.sequence.compare(b.sequence))
+  let mut previous_sequence = -1
+  let mut previous_time : Int32? = None
+  for visit in self.visits {
+    if visit.sequence == previous_sequence {
+      raise Invalid(
+        "stop_times.txt:\{visit.line}: duplicate trip_id/stop_sequence for \{id}",
+      )
+    }
+    previous_sequence = visit.sequence
+    let (first, last) = match (visit.arrival, visit.departure) {
+      (Some(a), Some(d)) => (a, d)
+      (Some(t), None) | (None, Some(t)) => (t, t)
+      (None, None) => continue
+    }
+    if previous_time is Some(previous) && first < previous {
+      raise Invalid(
+        "stop_times.txt:\{visit.line}: trip \{id} goes backwards at stop_sequence \{visit.sequence}",
+      )
+    }
+    previous_time = Some(last)
+  }
 }
 
 ///|
@@ -152,7 +188,7 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       route,
       service,
       headsign: journeys.field(row, "trip_headsign"),
-      sequences: Set([]),
+      visits: [],
     }
   }
   let times = table(files, "stop_times.txt", [
@@ -174,10 +210,6 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       )
     }
     let sequence = decimal(times.field(row, "stop_sequence")[:], ctx)
-    if trip.sequences.contains(sequence) {
-      raise Invalid("\{ctx}: duplicate trip_id/stop_sequence")
-    }
-    trip.sequences.insert(sequence)
     if times.field(row, "start_pickup_drop_off_window") != "" ||
       times.field(row, "end_pickup_drop_off_window") != "" {
       raise Invalid("\{ctx}: on-demand windows are unsupported")
@@ -190,14 +222,29 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       _ => raise Invalid("\{ctx}: invalid pickup_type")
     }
     let time = times.field(row, "departure_time")
-    if time.is_empty() {
-      continue
+    let departure = optional_seconds(time, ctx + ": departure_time")
+    let arrival = optional_seconds(
+      times.field(row, "arrival_time"),
+      ctx + ": arrival_time",
+    )
+    let timepoint = match times.field(row, "timepoint") {
+      "" => None
+      "0" => Some(0)
+      "1" => {
+        if arrival is None || departure is None {
+          raise Invalid(
+            "\{ctx}: timepoint=1 requires arrival_time and departure_time",
+          )
+        }
+        Some(1)
+      }
+      _ => raise Invalid("\{ctx}: invalid timepoint")
     }
-    let at = seconds(time, ctx)
-    let arrival = times.field(row, "arrival_time")
-    if !arrival.is_empty() && seconds(arrival, ctx + ": arrival_time") > at {
+    if arrival is Some(start) && departure is Some(end) && start > end {
       raise Invalid("\{ctx}: departure_time precedes arrival_time")
     }
+    trip.visits.push({ sequence, line: row.line, arrival, departure, })
+    guard departure is Some(at) else { continue }
     if pickup == 1 {
       continue
     }
@@ -216,11 +263,15 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       departure_time: time,
       seconds_since_start: at,
       pickup_type: pickup,
+      timepoint,
     }
     board.push(departure)
     if platform_parents.get(stop_id) is Some(parent) {
       stops[parent].push(departure)
     }
+  }
+  for id, trip in trips {
+    trip.check_order(id)
   }
   for _, board in stops {
     board.sort_by((a, b) => {
