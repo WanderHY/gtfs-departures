@@ -38,12 +38,41 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
   let service_index = services(files)
   let locations = table(files, "stops.txt", ["stop_id"])
   let stops : Map[String, Array[Departure]] = Map([])
+  let kinds : Map[String, String] = Map([])
   for row in locations.rows {
     let id = locations.id(row, "stop_id")
     if stops.contains(id) {
       raise Invalid("stops.txt:\{row.line}: duplicate stop_id \{id}")
     }
     stops[id] = []
+    let kind = locations.field(row, "location_type")
+    kinds[id] = match kind {
+      "" => "0"
+      "0" | "1" | "2" | "3" | "4" => kind
+      _ => raise Invalid("stops.txt:\{row.line}: invalid location_type \{kind}")
+    }
+  }
+  // Resolve after all IDs have been read: GTFS rows can appear in any order.
+  let platform_parents : Map[String, String] = Map([])
+  for row in locations.rows {
+    let id = locations.field(row, "stop_id")
+    let kind = kinds[id]
+    let parent = locations.field(row, "parent_station")
+    if parent.is_empty() {
+      if kind == "2" || kind == "3" || kind == "4" {
+        raise Invalid("stops.txt:\{row.line}: missing parent_station for \{id}")
+      }
+      continue
+    }
+    let expected = if kind == "4" { "0" } else { "1" }
+    if kind == "1" || kinds.get(parent) != Some(expected) {
+      raise Invalid(
+        "stops.txt:\{row.line}: invalid parent_station \{parent} for \{id}",
+      )
+    }
+    if kind == "0" {
+      platform_parents[id] = parent
+    }
   }
   let journeys = table(files, "trips.txt", ["trip_id", "route_id", "service_id"])
   let trips : Map[String, Trip] = Map([])
@@ -76,6 +105,11 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
     guard stops.get(stop_id) is Some(board) else {
       raise Invalid("\{ctx}: unknown stop \{stop_id}")
     }
+    if kinds[stop_id] != "0" {
+      raise Invalid(
+        "\{ctx}: stop_id \{stop_id} must identify a stop or platform",
+      )
+    }
     let sequence = decimal(times.field(row, "stop_sequence")[:], ctx)
     if trip.sequences.contains(sequence) {
       raise Invalid("\{ctx}: duplicate trip_id/stop_sequence")
@@ -101,7 +135,7 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       continue
     }
     let override_name = times.field(row, "stop_headsign")
-    board.push({
+    let departure : Departure = {
       stop_id,
       trip_id,
       route_id: trip.route,
@@ -115,7 +149,11 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       departure_time: time,
       seconds_since_start: at,
       pickup_type: pickup,
-    })
+    }
+    board.push(departure)
+    if platform_parents.get(stop_id) is Some(parent) {
+      stops[parent].push(departure)
+    }
   }
   for _, board in stops {
     board.sort_by((a, b) => {
@@ -135,7 +173,8 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
 }
 
 ///|
-/// Return up to limit boardable departures on one service date, from time inclusive.
+/// Query a stop/platform or all direct platforms of a station. The returned
+/// stop_id identifies the boarding platform. The service-day time is inclusive.
 pub fn Timetable::departures(
   self : Timetable,
   stop_id : String,

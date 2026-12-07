@@ -33,4 +33,10 @@ night, = run("A", "20261207", "23:00:00")
 assert night["departure_time"] == "24:15:00" and night["route_id"] == "R1"
 assert run("B", "20261207", "0:00:00") == []
 assert "Unknown stop_id" in run("missing", "20261207", "0:00:00", 2)
-print("Verified 31 service days, overnight pickup, terminal and unknown stop.")
+for date, start in [("20261207", "08:00:00"), ("20261207", "08:00:01"),
+                    ("20261207", "23:00:00"), ("20261208", "0:00:00"), ("20261206", "0:00:00")]:
+    platforms = run("A", date, start) + run("A2", date, start)
+    expected = sorted(platforms, key=lambda d: (d["seconds_since_start"], d["trip_id"], d["stop_sequence"]))
+    assert run("CENTRAL", date, start) == expected, (date, start)
+assert [d["stop_id"] for d in run("CENTRAL", "20261207", "08:00:00")] == ["A", "A2", "A"]
+print("Verified 31 service days, overnight pickup, stop errors and five station/platform comparisons.")

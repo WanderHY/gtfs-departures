@@ -18,6 +18,52 @@ fn sample() -> Map[String, String] {
 }
 
 ///|
+test "station sorts across platforms before applying route and limit" {
+  let files = sample()
+  files["stops.txt"] = "stop_id,location_type,parent_station\n01,0,H\n02,,H\nentry,2,H\nnode,3,H\nboarding,4,01\nH,1,\nempty,1,"
+  files["stop_times.txt"] = "trip_id,stop_id,stop_sequence,departure_time,pickup_type\nB,02,10,8:00:00,0\nA,01,7,8:00:00,0\nB,01,11,8:04:00,0\nB,01,12,8:05:00,1\nE,02,1,7:00:00,0"
+  let board = @self.load(files)
+  let top = board.departures("H", "20261207", "8:00:00", limit=2)
+  assert_eq(top.map(d => (d.trip_id, d.stop_id)), [("A", "01"), ("B", "02")])
+  let route = board.departures("H", "20261207", "8:00:00", route_id="R")
+  assert_eq(route.map(d => d.stop_sequence), [10, 11])
+  assert_eq(board.departures("H", "20261208", "0:00:00").map(d => d.trip_id), [
+    "E",
+  ])
+  for location in ["entry", "node", "boarding", "empty"] {
+    assert_true(board.departures(location, "20261207", "0:00:00").is_empty())
+  }
+}
+
+///|
+test "reject malformed station references and station-level stop times" {
+  for
+    locations in [
+      "01,0,missing\n02,0,", "01,1,02\n02,1,", "01,2,\n02,0,", "01,0,02\n02,0,",
+      "01,4,02\n02,1,", "01,5,\n02,0,",
+    ] {
+    let files = sample()
+    files["stops.txt"] = "stop_id,location_type,parent_station\n" + locations
+    let error = try {
+      ignore(@self.load(files))
+      ""
+    } catch {
+      Invalid(message) => message
+    }
+    assert_true(error.contains("stops.txt:2"))
+  }
+  let files = sample()
+  files["stops.txt"] = "stop_id,location_type\n01,1\n02,0"
+  let error = try {
+    ignore(@self.load(files))
+    ""
+  } catch {
+    Invalid(message) => message
+  }
+  assert_true(error.contains("stop_times.txt:2"))
+}
+
+///|
 test "time ordering, repeated stop visits and headsigns" {
   let board = @self.load(sample())
   let rows = board.departures("01", "20261207", "8:00:00")
