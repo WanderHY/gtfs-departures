@@ -74,6 +74,20 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       platform_parents[id] = parent
     }
   }
+  let routes : Set[String]? = if files.contains("routes.txt") {
+    let source = table(files, "routes.txt", ["route_id"])
+    let ids = Set([])
+    for row in source.rows {
+      let id = source.id(row, "route_id")
+      if ids.contains(id) {
+        raise Invalid("routes.txt:\{row.line}: duplicate route_id \{id}")
+      }
+      ids.insert(id)
+    }
+    Some(ids)
+  } else {
+    None
+  }
   let journeys = table(files, "trips.txt", ["trip_id", "route_id", "service_id"])
   let trips : Map[String, Trip] = Map([])
   for row in journeys.rows {
@@ -85,8 +99,12 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
     if trips.contains(id) {
       raise Invalid("trips.txt:\{row.line}: duplicate trip_id \{id}")
     }
+    let route = journeys.id(row, "route_id")
+    if routes is Some(ids) && !ids.contains(route) {
+      raise Invalid("trips.txt:\{row.line}: unknown route \{route}")
+    }
     trips[id] = {
-      route: journeys.id(row, "route_id"),
+      route,
       service,
       headsign: journeys.field(row, "trip_headsign"),
       sequences: Set([]),

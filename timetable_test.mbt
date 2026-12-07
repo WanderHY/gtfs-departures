@@ -18,6 +18,27 @@ fn sample() -> Map[String, String] {
 }
 
 ///|
+test "validate optional route catalog without requiring it in minimal feeds" {
+  let files = sample()
+  files["routes.txt"] = "route_id\nQ\nR"
+  ignore(@self.load(files))
+  for
+    (catalog, expected) in [
+      ("route_id\nQ", "unknown route R"),
+      ("route_id\nR\nR", "duplicate route_id R"),
+    ] {
+    files["routes.txt"] = catalog
+    let error = try {
+      ignore(@self.load(files))
+      ""
+    } catch {
+      Invalid(msg) => msg
+    }
+    assert_true(error.contains(expected))
+  }
+}
+
+///|
 test "station sorts across platforms before applying route and limit" {
   let files = sample()
   files["stops.txt"] = "stop_id,location_type,parent_station\n01,0,H\n02,,H\nentry,2,H\nnode,3,H\nboarding,4,01\nH,1,\nempty,1,"

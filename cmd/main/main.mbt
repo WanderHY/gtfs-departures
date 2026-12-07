@@ -13,7 +13,7 @@ fn run(
   for
     name in [
       "stops.txt", "trips.txt", "stop_times.txt", "calendar.txt", "calendar_dates.txt",
-      "frequencies.txt",
+      "frequencies.txt", "routes.txt",
     ] {
     let path = dir + "/" + name
     if !@fs.path_exists(path) {
