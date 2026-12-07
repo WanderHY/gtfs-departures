@@ -179,6 +179,23 @@ test "holiday exceptions, weekday and inclusive date boundaries" {
 }
 
 ///|
+test "inspect active calendar services independently of trips and stop times" {
+  let files = sample()
+  files["calendar_dates.txt"] = files["calendar_dates.txt"] + "\nAUX,20261208,1"
+  let board = @self.load(files)
+  assert_eq(board.active_service_ids("20261207"), ["WK"])
+  assert_eq(board.active_service_ids("20261208"), ["AUX", "EX"])
+  assert_eq(board.active_service_ids("20261206"), [])
+  let error = try {
+    ignore(board.active_service_ids("20260230"))
+    ""
+  } catch {
+    Invalid(msg) => msg
+  }
+  assert_true(error.contains("service_date"))
+}
+
+///|
 test "calendar dates alone and leap day validation" {
   let files = sample()
   files.remove("calendar.txt")

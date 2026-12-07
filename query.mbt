@@ -38,6 +38,24 @@ pub fn Timetable::stop_info(self : Timetable, stop_id : String) -> StopInfo? {
 }
 
 ///|
+/// Return active calendar service IDs in lexical order, including services
+/// whose trips do not pick up passengers at the requested network's stops.
+pub fn Timetable::active_service_ids(
+  self : Timetable,
+  service_date : String,
+) -> Array[String] raise FeedError {
+  let date = day(service_date, "service_date")
+  let ids = []
+  for id, service in self.services {
+    if service.active(date) {
+      ids.push(id)
+    }
+  }
+  ids.sort_by((a, b) => a[:].lexical_compare(b[:]))
+  ids
+}
+
+///|
 priv struct Trip {
   route : String
   service : String
