@@ -95,6 +95,30 @@ test "time ordering, repeated stop visits and headsigns" {
 }
 
 ///|
+test "regular boarding excludes phone and driver arrangements before counting results" {
+  let board = @self.load(sample())
+  let first = board.departures(
+    "01",
+    "20261207",
+    "00:00:00",
+    regular_pickup_only=true,
+    limit=1,
+  )
+  assert_eq(first.map(d => (d.trip_id, d.stop_sequence)), [("B", 10)])
+  assert_true(
+    board
+    .departures("01", "20261207", "25:00:00", regular_pickup_only=true)
+    .is_empty(),
+  )
+  assert_eq(
+    board
+    .departures("01", "20261208", "00:00:00", regular_pickup_only=true)
+    .map(d => d.trip_id),
+    ["E"],
+  )
+}
+
+///|
 test "inclusive boundary past midnight and no pickup at terminal" {
   let board = @self.load(sample())
   let late = board.departures("01", "20261207", "25:10:00")

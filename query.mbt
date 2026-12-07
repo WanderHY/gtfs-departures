@@ -206,6 +206,7 @@ pub fn Timetable::departures(
   limit~ : Int32 = 10,
   route_id? : String,
   until_time? : String,
+  regular_pickup_only~ : Bool = false,
 ) -> Array[Departure] raise FeedError {
   guard self.stops.get(stop_id) is Some(board) else {
     raise Invalid("Unknown stop_id: " + stop_id)
@@ -245,6 +246,9 @@ pub fn Timetable::departures(
       break
     }
     if route_id is Some(route) && dep.route_id != route {
+      continue
+    }
+    if regular_pickup_only && dep.pickup_type != 0 {
       continue
     }
     if self.services[dep.service_id].active(date) {
