@@ -29,6 +29,16 @@ moon run cmd/main -- examples/demo CENTRAL 20261207 08:00:00 --route R1 --until 
 
 起始时刻包含在结果中，结束时刻排除。线路 ID 以 `--` 开头时，用 `--route=ID` 传入。已知站点当日没有符合条件的班次时返回空数组。站点未知、参数或数据错误时，诊断写入标准错误，退出码为 2。
 
+## 按线路与方向查询
+
+要给站牌分方向显示，先选线路再选方向。下面的查询返回 08:00 的 `day`，乘客看到的线路号为 `1`，目的地为 `Riverside`。示例接驳车 `shuttle` 的方向留空，只在省略方向条件时参与查询。
+
+```sh
+moon run cmd/main -- examples/demo CENTRAL 20261207 08:00:00 --route R1 --direction 0 --limit 1
+```
+
+每条结果的 `route_label` 优先使用线路短名（如 `007`），缺失时取长名，两者均缺失时显示原始 `route_id`。线路筛选始终使用原始 ID。方向编号 `0`、`1` 的含义由数据提供方按线路定义，显示目的地使用 `headsign`。设计参考了 OpenTripPlanner 的线路命名和 Transitland 发车记录的方向字段。[OpenTripPlanner Route](https://docs.opentripplanner.org/api/dev-2.x/graphql-gtfs/types/Route) · [Transitland Departures](https://www.transit.land/documentation/rest-api/departures)
+
 ## 在 MoonBit 中使用
 
 将本模块作为本地工作区依赖，在调用包的 `moon.pkg` 中导入 `"WanderHY/gtfs-departures" @gtfs`。调用者提供文件名到已解码 UTF-8 文本的映射；库本身无需访问文件系统。

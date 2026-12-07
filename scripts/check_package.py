@@ -44,7 +44,8 @@ def main():
         (consumer / "consumer_test.mbt").write_text(
             'test "station holiday service" {\nlet files : Map[String,String] = {\n' + fields +
             '\n}\nlet board = @gtfs.load(files)\n'
-            'let rows = board.departures("CENTRAL","20261208","00:00:00",route_id="R1",limit=1)\n'
+            'let rows = board.departures("CENTRAL","20261208","00:00:00",route_id="R1",direction_id=0,limit=1)\n'
+            'assert_eq(rows.map(d => (d.route_label,d.direction_id)), [("1",Some(0))])\n'
             'assert_eq(rows.map(d => (d.trip_id, d.stop_id)), [("special","A")])\n'
             'assert_eq(board.active_service_ids("20261208"), ["EX"])\n'
             'let morning = board.departures("CENTRAL","20261207","08:00:00",'

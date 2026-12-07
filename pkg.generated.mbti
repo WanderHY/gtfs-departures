@@ -19,6 +19,8 @@ pub(all) suberror FeedError {
 pub struct Departure {
   stop_id : String
   route_id : String
+  route_label : String
+  direction_id : Int32?
   trip_id : String
   service_id : String
   headsign : String
@@ -42,7 +44,7 @@ pub struct Timetable {
   // private fields
 }
 pub fn Timetable::active_service_ids(Self, String) -> Array[String] raise FeedError
-pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String, until_time? : String, regular_pickup_only? : Bool) -> Array[Departure] raise FeedError
+pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String, direction_id? : Int32, until_time? : String, regular_pickup_only? : Bool) -> Array[Departure] raise FeedError
 pub fn Timetable::stop_info(Self, String) -> StopInfo?
 
 // Type aliases

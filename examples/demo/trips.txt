@@ -1,5 +1,5 @@
-route_id,service_id,trip_id,trip_headsign
-R1,WK,day,Riverside
-R1,WK,night,Riverside
-R1,EX,special,Riverside Express
-R1,WK,shuttle,Riverside Shuttle
+route_id,service_id,trip_id,trip_headsign,direction_id
+R1,WK,day,Riverside,0
+R1,WK,night,Riverside,0
+R1,EX,special,Riverside Express,0
+R1,WK,shuttle,Riverside Shuttle,

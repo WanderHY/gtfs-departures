@@ -12,6 +12,7 @@ fn run(
 ) -> Unit raise @gtfs.FeedError {
   let mut limit = 10
   let mut route = None
+  let mut direction = None
   let mut until = None
   let mut regular = false
   let seen = Set([])
@@ -47,6 +48,14 @@ fn run(
         route = Some(value)
         rest = tail
       }
+      ["--direction", value, .. tail] => {
+        direction = match value {
+          "0" => Some(0)
+          "1" => Some(1)
+          _ => raise @gtfs.Invalid("--direction expects 0 or 1")
+        }
+        rest = tail
+      }
       ["--until", value, .. tail] => {
         until = Some(value)
         rest = tail
@@ -60,7 +69,7 @@ fn run(
         }
         rest = tail
       }
-      ["--route"] | ["--until"] | ["--limit"] =>
+      ["--route"] | ["--direction"] | ["--until"] | ["--limit"] =>
         raise @gtfs.Invalid("Missing value for " + flag)
       _ => raise @gtfs.Invalid("Unknown option: " + flag)
     }
@@ -89,6 +98,7 @@ fn run(
     time,
     limit~,
     route_id?=route,
+    direction_id?=direction,
     until_time?=until,
     regular_pickup_only=regular,
   )
@@ -98,7 +108,7 @@ fn run(
 ///|
 fn main {
   let args = @env.args()
-  let usage = "Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE FROM_TIME [--route ID] [--until TIME] [--limit N] [--regular-only]"
+  let usage = "Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE FROM_TIME [--route ID [--direction 0|1]] [--until TIME] [--limit N] [--regular-only]"
   match args[2:] {
     ["--help"] | ["-h"] => println(usage)
     [dir, stop, date, time, .. options] =>

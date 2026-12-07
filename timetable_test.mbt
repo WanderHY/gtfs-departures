@@ -39,6 +39,83 @@ test "validate optional route catalog without requiring it in minimal feeds" {
 }
 
 ///|
+test "board labels preserve leading zeros, long names and uncatalogued IDs" {
+  let files = sample()
+  for
+    (catalog, b, a) in [
+      (
+        "route_id,route_short_name,route_long_name\nR,007,Harbor Express\nQ,,\"West, via Hill\"",
+        "007", "West, via Hill",
+      ),
+      ("route_id,route_long_name\nR,\nQ,West", "R", "West"),
+    ] {
+    files["routes.txt"] = catalog
+    let rows = @self.load(files).departures("01", "20261207", "00:00:00")
+    assert_eq(rows.map(d => (d.route_id, d.route_label)), [
+      ("Q", a),
+      ("R", b),
+      ("R", b),
+    ])
+  }
+  files.remove("routes.txt")
+  let rows = @self.load(files).departures("01", "20261207", "00:00:00")
+  assert_eq(rows.map(d => d.route_label), ["Q", "R", "R"])
+}
+
+///|
+test "direction filter uses trip metadata within one route before applying limit" {
+  let files = sample()
+  files["trips.txt"] = "route_id,trip_id,service_id,direction_id\nR,A,WK,1\nR,B,WK,0\nR,E,EX,\nQ,X,WK,0"
+  files["stop_times.txt"] = files["stop_times.txt"] + "\nX,01,1,07:00:00,0,"
+  let board = @self.load(files)
+  for (direction, expected) in [(0, "B"), (1, "A")] {
+    let rows = board.departures(
+      "01",
+      "20261207",
+      "00:00:00",
+      route_id="R",
+      direction_id=direction,
+      limit=1,
+    )
+    assert_eq(rows.map(d => (d.trip_id, d.direction_id)), [
+      (expected, Some(direction)),
+    ])
+  }
+  assert_eq(
+    board.departures("01", "20261208", "00:00:00").map(d => d.direction_id),
+    [None],
+  )
+  assert_true(
+    board
+    .departures("01", "20261208", "00:00:00", route_id="R", direction_id=0)
+    .is_empty(),
+  )
+  let bad = try {
+    ignore(
+      board.departures(
+        "01",
+        "20261207",
+        "00:00:00",
+        route_id="R",
+        direction_id=2,
+      ),
+    )
+    ""
+  } catch {
+    Invalid(msg) => msg
+  }
+  assert_true(bad.contains("direction_id"))
+  files["trips.txt"] = "route_id,trip_id,service_id,direction_id\nR,B,WK,2"
+  let error = try {
+    ignore(@self.load(files))
+    ""
+  } catch {
+    Invalid(msg) => msg
+  }
+  assert_true(error.contains("trips.txt:2: invalid direction_id"))
+}
+
+///|
 test "station sorts across platforms before applying route and limit" {
   let files = sample()
   files["stops.txt"] = "stop_id,location_type,parent_station\n01,0,H\n02,,H\nentry,2,H\nnode,3,H\nboarding,4,01\nH,1,\nempty,1,"

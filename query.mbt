@@ -4,6 +4,10 @@
 pub struct Departure {
   stop_id : String
   route_id : String
+  /// Passenger label: short name, long name, or the original route ID.
+  route_label : String
+  /// Feed-defined route direction; absent when the trip does not specify it.
+  direction_id : Int32?
   trip_id : String
   service_id : String
   headsign : String
@@ -60,6 +64,8 @@ pub fn Timetable::active_service_ids(
 ///|
 priv struct Trip {
   route : String
+  route_label : String
+  direction : Int32?
   service : String
   headsign : String
   visits : Array[Visit]
@@ -155,17 +161,25 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       platform_parents[id] = parent
     }
   }
-  let routes : Set[String]? = if files.contains("routes.txt") {
+  let routes : Map[String, String]? = if files.contains("routes.txt") {
     let source = table(files, "routes.txt", ["route_id"])
-    let ids = Set([])
+    let labels = Map([])
     for row in source.rows {
       let id = source.id(row, "route_id")
-      if ids.contains(id) {
+      if labels.contains(id) {
         raise Invalid("routes.txt:\{row.line}: duplicate route_id \{id}")
       }
-      ids.insert(id)
+      let short_name = source.field(row, "route_short_name")
+      let long_name = source.field(row, "route_long_name")
+      labels[id] = if !short_name.trim().is_empty() {
+        short_name
+      } else if !long_name.trim().is_empty() {
+        long_name
+      } else {
+        id
+      }
     }
-    Some(ids)
+    Some(labels)
   } else {
     None
   }
@@ -181,11 +195,27 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       raise Invalid("trips.txt:\{row.line}: duplicate trip_id \{id}")
     }
     let route = journeys.id(row, "route_id")
-    if routes is Some(ids) && !ids.contains(route) {
-      raise Invalid("trips.txt:\{row.line}: unknown route \{route}")
+    let route_label = match routes {
+      None => route
+      Some(labels) =>
+        match labels.get(route) {
+          None => raise Invalid("trips.txt:\{row.line}: unknown route \{route}")
+          Some(label) => label
+        }
+    }
+    let direction = match journeys.field(row, "direction_id") {
+      "" => None
+      "0" => Some(0)
+      "1" => Some(1)
+      _ =>
+        raise Invalid(
+          "trips.txt:\{row.line}: invalid direction_id for trip \{id}",
+        )
     }
     trips[id] = {
       route,
+      route_label,
+      direction,
       service,
       headsign: journeys.field(row, "trip_headsign"),
       visits: [],
@@ -253,6 +283,8 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       stop_id,
       trip_id,
       route_id: trip.route,
+      route_label: trip.route_label,
+      direction_id: trip.direction,
       service_id: trip.service,
       headsign: if override_name.is_empty() {
         trip.headsign
@@ -301,6 +333,7 @@ pub fn Timetable::departures(
   from_time : String,
   limit~ : Int32 = 10,
   route_id? : String,
+  direction_id? : Int32,
   until_time? : String,
   regular_pickup_only~ : Bool = false,
 ) -> Array[Departure] raise FeedError {
@@ -312,6 +345,14 @@ pub fn Timetable::departures(
   }
   let date = day(service_date, "service_date")
   let at = seconds(from_time, "from_time")
+  if direction_id is Some(direction) {
+    if direction != 0 && direction != 1 {
+      raise Invalid("direction_id must be 0 or 1")
+    }
+    if route_id is None {
+      raise Invalid("direction_id requires route_id")
+    }
+  }
   let end = match until_time {
     Some(value) => {
       let end = seconds(value, "until_time")
@@ -342,6 +383,9 @@ pub fn Timetable::departures(
       break
     }
     if route_id is Some(route) && dep.route_id != route {
+      continue
+    }
+    if direction_id is Some(_) && dep.direction_id != direction_id {
       continue
     }
     if regular_pickup_only && dep.pickup_type != 0 {

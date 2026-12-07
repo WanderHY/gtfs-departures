@@ -38,6 +38,11 @@ assert "Unknown stop_id" in run("missing", "20261207", "0:00:00", status=2)
 station = ("CENTRAL", "20261207", "08:00:00")
 assert [d["trip_id"] for d in run(*station, "--route", "R1", "--regular-only", "--until", "08:05:00")] == ["day"]
 assert len(run(*station, "--limit", "1")) == 1
+assert [(r["trip_id"], r["route_label"], r["direction_id"])
+        for r in run(*station, "--direction", "0", "--route", "R1")] == [("day", "1", 0), ("night", "1", 0)]
+assert run(*station, "--route", "R1", "--direction", "1") == []
+assert "requires route_id" in run(*station, "--direction", "1", status=2)
+assert "expects 0 or 1" in run(*station, "--direction", "2", status=2)
 assert run(*station, "--route=R1") == run(*station, "--route", "R1")
 assert "Missing value for --route" in run(*station, "--route", "--regular-only", status=2)
 assert "Missing value for --route" in run(*station, "--route=", status=2)
