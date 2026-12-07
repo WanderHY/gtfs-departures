@@ -2,6 +2,8 @@ name = "WanderHY/gtfs-departures"
 
 version = "0.1.0"
 
+repository = "https://github.com/WanderHY/gtfs-departures"
+
 import {
   "2515050242/wayfarer@0.1.0",
   "moonbitlang/x@0.5.6",
