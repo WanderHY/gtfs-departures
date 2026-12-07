@@ -149,6 +149,10 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       continue
     }
     let at = seconds(time, ctx)
+    let arrival = times.field(row, "arrival_time")
+    if !arrival.is_empty() && seconds(arrival, ctx + ": arrival_time") > at {
+      raise Invalid("\{ctx}: departure_time precedes arrival_time")
+    }
     if pickup == 1 {
       continue
     }

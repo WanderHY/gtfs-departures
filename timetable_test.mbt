@@ -105,6 +105,26 @@ test "inclusive boundary past midnight and no pickup at terminal" {
 }
 
 ///|
+test "compare arrivals and departures numerically across midnight at one stop" {
+  let files = sample()
+  let header = "trip_id,stop_id,stop_sequence,arrival_time,departure_time\n"
+  files["stop_times.txt"] = header +
+    "B,01,1,23:59:00,24:01:00\nA,01,2,8:00:00,08:00:00"
+  let trips = @self.load(files).departures("01", "20261207", "00:00:00")
+  assert_eq(trips.map(d => d.trip_id), ["A", "B"])
+  files["stop_times.txt"] = header + "B,01,1,24:01:00,00:02:00"
+  let message = try {
+    ignore(@self.load(files))
+    ""
+  } catch {
+    Invalid(msg) => msg
+  }
+  assert_true(
+    message.contains("stop_times.txt:2: departure_time precedes arrival_time"),
+  )
+}
+
+///|
 test "holiday exceptions, weekday and inclusive date boundaries" {
   let board = @self.load(sample())
   assert_eq(board.departures("01", "20261208", "0:00:00").map(d => d.trip_id), [
