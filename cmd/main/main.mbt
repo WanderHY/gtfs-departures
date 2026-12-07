@@ -74,6 +74,12 @@ fn run(
       _ => raise @gtfs.Invalid("Unknown option: " + flag)
     }
   }
+  let is_directory = @fs.is_dir(dir) catch {
+    _ => raise @gtfs.Invalid("Cannot open GTFS directory: " + dir)
+  }
+  if !is_directory {
+    raise @gtfs.Invalid("Expected a GTFS directory: " + dir)
+  }
   let files : Map[String, String] = Map([])
   for
     name in [

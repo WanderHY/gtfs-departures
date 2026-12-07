@@ -1,0 +1,2 @@
+service_id,date,exception_type
+EVENT,20261212,1

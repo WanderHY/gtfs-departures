@@ -1,0 +1,7 @@
+trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,timepoint
+early,23:49:00,23:50:00,F1,1,2,1
+early,24:05:00,24:05:00,E,2,1,1
+west,23:54:00,23:55:00,F2,1,0,1
+west,24:10:00,24:10:00,W,2,1,1
+night,24:04:00,24:05:00,F1,1,0,1
+night,24:20:00,24:20:00,E,2,1,1

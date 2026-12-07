@@ -1,0 +1,6 @@
+stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station,platform_code
+H,Festival Hall,31.20,121.40,1,,
+F1,Eastbound platform,31.2001,121.4001,0,H,E
+F2,Westbound platform,31.1999,121.3999,0,H,W
+E,East Gate,31.21,121.42,0,,
+W,West Gate,31.19,121.38,0,,

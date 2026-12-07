@@ -1,0 +1,4 @@
+route_id,service_id,trip_id,trip_headsign,direction_id
+F,EVENT,early,East Gate,0
+F,EVENT,west,West Gate,1
+F,EVENT,night,East Gate,0

@@ -31,6 +31,18 @@ for number in range(1, 32):
         expected = ["special"]
     assert [row["trip_id"] for row in run("A", day.strftime("%Y%m%d"), "0:00:00")] == expected
 
+festival = ROOT / "examples/festival"
+evening = ("H", "20261212", "23:45:00", "--route", "F")
+west, = run(*evening, "--direction", "1", "--limit", "1", feed=festival)
+assert (west["trip_id"], west["route_label"], west["stop_id"], west["departure_time"]) == ("west", "007", "F2", "23:55:00")
+east = run(*evening, "--direction", "0", feed=festival)
+assert [(r["trip_id"], r["pickup_type"]) for r in east] == [("early", 2), ("night", 0)]
+night, = run(*evening, "--direction", "0", "--regular-only", feed=festival)
+assert (night["trip_id"], night["stop_id"], night["departure_time"]) == ("night", "F1", "24:05:00")
+assert run("H", "20261213", "00:00:00", feed=festival) == []
+for invalid_path in [festival / "absent", festival / "trips.txt"]:
+    assert str(invalid_path) in run("H", "20261212", "00:00:00", feed=invalid_path, status=2)
+
 night, = run("A", "20261207", "23:00:00")
 assert night["departure_time"] == "24:15:00" and night["route_id"] == "R1"
 assert run("B", "20261207", "0:00:00") == []

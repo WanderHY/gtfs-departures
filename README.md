@@ -4,7 +4,7 @@
 
 ## 运行样例
 
-安装 MoonBit 和 Node.js，在本目录执行。示例是自编的最小公交网络。
+安装 MoonBit 和 Node.js 24，克隆仓库后在根目录执行。示例是自编的最小公交网络。另有[节庆接驳的三个验收场景](examples/README.md)，覆盖指定方向、预约上车和仅在活动日提供的夜班。
 
 ```sh
 moon update
@@ -41,7 +41,7 @@ moon run cmd/main -- examples/demo CENTRAL 20261207 08:00:00 --route R1 --direct
 
 ## 在 MoonBit 中使用
 
-将本模块作为本地工作区依赖，在调用包的 `moon.pkg` 中导入 `"WanderHY/gtfs-departures" @gtfs`。调用者提供文件名到已解码 UTF-8 文本的映射；库本身无需访问文件系统。
+在独立 MoonBit 项目中执行 `moon add WanderHY/gtfs-departures@0.1.0`，再在调用包的 `moon.pkg` 中导入 `"WanderHY/gtfs-departures" @gtfs`。也可将源码作为本地工作区依赖。调用者提供文件名到已解码 UTF-8 文本的映射；库本身无需访问文件系统。
 
 ```moonbit
 fn next_two(files : Map[String, String]) -> Array[@gtfs.Departure] raise @gtfs.FeedError {
@@ -75,6 +75,8 @@ moon build --release --deny-warn
 python scripts/check_cli.py
 python scripts/check_package.py
 ```
+
+使用 Python 3.10 或更新版本执行上述脚本。要核对注册表中实际分发的版本，执行 `python scripts/check_package.py --registry`。脚本在临时项目中安装、调用库，并运行发行包里的常规站牌和节庆夜班样例。
 
 库测试覆盖跨午夜、节假日加停班、只有日期例外、星期与日期边界、重复停靠、预约上车、整站排序、线路过滤和错误输入。CLI 测试用 Python 标准库的公历日期独立核对整月，并将两个站台的结果合并排序，与整站查询逐项对照。发行包测试解压本地 ZIP，在独立模块中导入库，并用包内示例运行 CLI。
 
