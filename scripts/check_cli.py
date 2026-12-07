@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "_build/js/release/build/cmd/main/main.js"
 
 
-def run(stop, date, start, status=0):
+def run(stop, date, start, *options, status=0):
     result = subprocess.run(
-        ["node", str(CLI), str(ROOT / "examples/demo"), stop, date, start],
+        ["node", str(CLI), str(ROOT / "examples/demo"), stop, date, start, *options],
         capture_output=True, encoding="utf-8", timeout=15,
     )
     assert result.returncode == status, (date, result.stdout, result.stderr)
@@ -32,7 +32,14 @@ for number in range(1, 32):
 night, = run("A", "20261207", "23:00:00")
 assert night["departure_time"] == "24:15:00" and night["route_id"] == "R1"
 assert run("B", "20261207", "0:00:00") == []
-assert "Unknown stop_id" in run("missing", "20261207", "0:00:00", 2)
+assert "Unknown stop_id" in run("missing", "20261207", "0:00:00", status=2)
+station = ("CENTRAL", "20261207", "08:00:00")
+assert [d["trip_id"] for d in run(*station, "--route", "R1", "--regular-only", "--until", "08:05:00")] == ["day"]
+assert len(run(*station, "--limit", "1")) == 1
+assert run(*station, "--limit", "0") == run(*station, "--route", "missing") == []
+for args in [("--until",), ("--until", "7:59:59"), ("--limit", "-1"), ("--limit", "2147483648"),
+             ("--Regular",), ("--route",), ("--regular-only", "--regular-only")]:
+    assert run(*station, *args, status=2)
 for date, start in [("20261207", "08:00:00"), ("20261207", "08:00:01"),
                     ("20261207", "23:00:00"), ("20261208", "0:00:00"), ("20261206", "0:00:00")]:
     platforms = run("A", date, start) + run("A2", date, start)

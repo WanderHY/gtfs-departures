@@ -8,7 +8,47 @@ fn run(
   stop : String,
   date : String,
   time : String,
+  options : ArrayView[String],
 ) -> Unit raise @gtfs.FeedError {
+  let mut limit = 10
+  let mut route = None
+  let mut until = None
+  let mut regular = false
+  let seen = Set([])
+  let mut rest = options
+  while !rest.is_empty() {
+    let flag = rest[0]
+    if seen.contains(flag) {
+      raise @gtfs.Invalid("Repeated option: " + flag)
+    }
+    seen.insert(flag)
+    match rest {
+      ["--regular-only", .. tail] => {
+        regular = true
+        rest = tail
+      }
+      ["--route", value, .. tail] => {
+        route = Some(value)
+        rest = tail
+      }
+      ["--until", value, .. tail] => {
+        until = Some(value)
+        rest = tail
+      }
+      ["--limit", value, .. tail] => {
+        if value.is_empty() || value.iter().any(c => c < '0' || c > '9') {
+          raise @gtfs.Invalid("--limit expects a nonnegative integer")
+        }
+        limit = @string.parse_int(value[:], radix=10) catch {
+          _ => raise @gtfs.Invalid("--limit out of range")
+        }
+        rest = tail
+      }
+      ["--route"] | ["--until"] | ["--limit"] =>
+        raise @gtfs.Invalid("Missing value for " + flag)
+      _ => raise @gtfs.Invalid("Unknown option: " + flag)
+    }
+  }
   let files : Map[String, String] = Map([])
   for
     name in [
@@ -27,17 +67,26 @@ fn run(
     }
   }
   let board = @gtfs.load(files)
-  println(@json.to_json(board.departures(stop, date, time)).stringify(indent=2))
+  let rows = board.departures(
+    stop,
+    date,
+    time,
+    limit~,
+    route_id?=route,
+    until_time?=until,
+    regular_pickup_only=regular,
+  )
+  println(@json.to_json(rows).stringify(indent=2))
 }
 
 ///|
 fn main {
   let args = @env.args()
-  let usage = "Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE FROM_TIME"
+  let usage = "Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE FROM_TIME [--route ID] [--until TIME] [--limit N] [--regular-only]"
   match args[2:] {
     ["--help"] | ["-h"] => println(usage)
-    [dir, stop, date, time] =>
-      run(dir, stop, date, time) catch {
+    [dir, stop, date, time, .. options] =>
+      run(dir, stop, date, time, options) catch {
         Invalid(message) => fail(message)
       }
     _ => fail(usage)
