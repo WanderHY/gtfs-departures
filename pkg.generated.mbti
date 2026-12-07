@@ -28,10 +28,20 @@ pub struct Departure {
   pickup_type : Int32
 }
 
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct StopInfo {
+  stop_id : String
+  stop_name : String
+  platform_code : String
+  parent_station : String
+  location_type : String
+}
+
 pub struct Timetable {
   // private fields
 }
 pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String, until_time? : String, regular_pickup_only? : Bool) -> Array[Departure] raise FeedError
+pub fn Timetable::stop_info(Self, String) -> StopInfo?
 
 // Type aliases
 

@@ -16,7 +16,25 @@ pub struct Departure {
 ///|
 pub struct Timetable {
   priv stops : Map[String, Array[Departure]]
+  priv locations : Map[String, StopInfo]
   priv services : Map[String, Service]
+}
+
+///|
+/// Rider-facing labels from stops.txt. Optional text fields default to "".
+#derive(Eq, Debug, ToJson)
+pub struct StopInfo {
+  stop_id : String
+  stop_name : String
+  platform_code : String
+  parent_station : String
+  location_type : String
+}
+
+///|
+/// Look up boarding details, including for known stops with no departures.
+pub fn Timetable::stop_info(self : Timetable, stop_id : String) -> StopInfo? {
+  self.locations.get(stop_id)
 }
 
 ///|
@@ -38,7 +56,7 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
   let service_index = services(files)
   let locations = table(files, "stops.txt", ["stop_id"])
   let stops : Map[String, Array[Departure]] = Map([])
-  let kinds : Map[String, String] = Map([])
+  let details : Map[String, StopInfo] = Map([])
   for row in locations.rows {
     let id = locations.id(row, "stop_id")
     if stops.contains(id) {
@@ -46,18 +64,26 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
     }
     stops[id] = []
     let kind = locations.field(row, "location_type")
-    kinds[id] = match kind {
+    let location_type = match kind {
       "" => "0"
       "0" | "1" | "2" | "3" | "4" => kind
       _ => raise Invalid("stops.txt:\{row.line}: invalid location_type \{kind}")
+    }
+    details[id] = {
+      stop_id: id,
+      stop_name: locations.field(row, "stop_name"),
+      parent_station: locations.field(row, "parent_station"),
+      platform_code: locations.field(row, "platform_code"),
+      location_type,
     }
   }
   // Resolve after all IDs have been read: GTFS rows can appear in any order.
   let platform_parents : Map[String, String] = Map([])
   for row in locations.rows {
     let id = locations.field(row, "stop_id")
-    let kind = kinds[id]
-    let parent = locations.field(row, "parent_station")
+    let info = details[id]
+    let kind = info.location_type
+    let parent = info.parent_station
     if parent.is_empty() {
       if kind == "2" || kind == "3" || kind == "4" {
         raise Invalid("stops.txt:\{row.line}: missing parent_station for \{id}")
@@ -65,7 +91,8 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       continue
     }
     let expected = if kind == "4" { "0" } else { "1" }
-    if kind == "1" || kinds.get(parent) != Some(expected) {
+    if kind == "1" ||
+      details.get(parent).map(p => p.location_type) != Some(expected) {
       raise Invalid(
         "stops.txt:\{row.line}: invalid parent_station \{parent} for \{id}",
       )
@@ -123,7 +150,7 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
     guard stops.get(stop_id) is Some(board) else {
       raise Invalid("\{ctx}: unknown stop \{stop_id}")
     }
-    if kinds[stop_id] != "0" {
+    if details[stop_id].location_type != "0" {
       raise Invalid(
         "\{ctx}: stop_id \{stop_id} must identify a stop or platform",
       )
@@ -191,7 +218,7 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
       }
     })
   }
-  { stops, services: service_index, }
+  { stops, locations: details, services: service_index, }
 }
 
 ///|

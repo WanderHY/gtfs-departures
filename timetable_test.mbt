@@ -57,6 +57,22 @@ test "station sorts across platforms before applying route and limit" {
 }
 
 ///|
+test "resolve passenger-facing names and platform codes from boarding IDs" {
+  let files = sample()
+  files["stops.txt"] = "stop_id,stop_name,platform_code,location_type,parent_station\n01,\"Pier, East\",04,0,H\n02,Terminal,,,\nH,Harbor,,1,"
+  let board = @self.load(files)
+  let dep = board.departures("H", "20261207", "08:00:00", limit=1)[0]
+  let info = board.stop_info(dep.stop_id).unwrap()
+  assert_eq(
+    (info.stop_name, info.platform_code, info.parent_station),
+    ("Pier, East", "04", "H"),
+  )
+  assert_eq(board.stop_info(info.parent_station).unwrap().stop_name, "Harbor")
+  assert_eq(board.stop_info("02").unwrap().location_type, "0")
+  assert_true(board.stop_info("unknown") is None)
+}
+
+///|
 test "reject malformed station references and station-level stop times" {
   for
     locations in [
