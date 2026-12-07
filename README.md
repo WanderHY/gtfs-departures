@@ -40,7 +40,9 @@ fn next_two(files : Map[String, String]) -> Array[@gtfs.Departure] raise @gtfs.F
 }
 ```
 
-输入包括 `stops.txt`、`trips.txt`、`stop_times.txt`，以及 `calendar.txt` 和 `calendar_dates.txt` 中至少一份。日期例外覆盖每周日历，也支持只用日期例外列出运营日。传入完整文件映射，以便检测按发车间隔运营的班次。
+查询返回的每条记录都有实际站台 ID。调用 `timetable.stop_info(id)` 可取站名、站台号及上级站 ID；未知 ID 返回 `None`。调用 `timetable.active_service_ids("20261208")` 可获取当天启用的全部服务 ID，示例数据返回 `["EX"]`。
+
+输入包括 `stops.txt`、`trips.txt`、`stop_times.txt`，以及 `calendar.txt` 和 `calendar_dates.txt` 中至少一份。日期例外覆盖每周日历，也支持只用日期例外列出运营日。传入完整文件映射，以便检测按发车间隔运营的班次。提供 `routes.txt` 时会验证行程引用的线路；同一站次同时给出到站与发车时间时会检查先后顺序。
 
 ## 查询约定
 

@@ -45,7 +45,13 @@ def main():
             'test "station holiday service" {\nlet files : Map[String,String] = {\n' + fields +
             '\n}\nlet board = @gtfs.load(files)\n'
             'let rows = board.departures("CENTRAL","20261208","00:00:00",route_id="R1",limit=1)\n'
-            'assert_eq(rows.map(d => (d.trip_id, d.stop_id)), [("special","A")])\n}\n',
+            'assert_eq(rows.map(d => (d.trip_id, d.stop_id)), [("special","A")])\n'
+            'assert_eq(board.active_service_ids("20261208"), ["EX"])\n'
+            'let morning = board.departures("CENTRAL","20261207","08:00:00",'
+            'until_time="08:05:00",regular_pickup_only=true)\n'
+            'assert_eq(morning.map(d => d.trip_id), ["day"])\n'
+            'let platform = board.stop_info(morning[0].stop_id).unwrap()\n'
+            'assert_eq((platform.stop_name,platform.parent_station),("Central Platform A","CENTRAL"))\n}\n',
             encoding="utf-8",
         )
         subprocess.run(["moon", "test", "--deny-warn", "-p", "demo/consumer"], cwd=consumer, check=True)
