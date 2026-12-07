@@ -197,6 +197,7 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
 ///|
 /// Query a stop/platform or all direct platforms of a station. The returned
 /// stop_id identifies the boarding platform. The service-day time is inclusive.
+/// An optional until_time ends the window just before that service-day time.
 pub fn Timetable::departures(
   self : Timetable,
   stop_id : String,
@@ -204,6 +205,7 @@ pub fn Timetable::departures(
   from_time : String,
   limit~ : Int32 = 10,
   route_id? : String,
+  until_time? : String,
 ) -> Array[Departure] raise FeedError {
   guard self.stops.get(stop_id) is Some(board) else {
     raise Invalid("Unknown stop_id: " + stop_id)
@@ -213,6 +215,16 @@ pub fn Timetable::departures(
   }
   let date = day(service_date, "service_date")
   let at = seconds(from_time, "from_time")
+  let end = match until_time {
+    Some(value) => {
+      let end = seconds(value, "until_time")
+      if end < at {
+        raise Invalid("until_time precedes from_time")
+      }
+      Some(end)
+    }
+    None => None
+  }
   let mut low = 0
   let mut high = board.length()
   while low < high {
@@ -229,6 +241,9 @@ pub fn Timetable::departures(
       break
     }
     let dep = board[i]
+    if end is Some(bound) && dep.seconds_since_start >= bound {
+      break
+    }
     if route_id is Some(route) && dep.route_id != route {
       continue
     }

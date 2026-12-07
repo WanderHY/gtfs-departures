@@ -31,7 +31,7 @@ pub struct Departure {
 pub struct Timetable {
   // private fields
 }
-pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String) -> Array[Departure] raise FeedError
+pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String, until_time? : String) -> Array[Departure] raise FeedError
 
 // Type aliases
 

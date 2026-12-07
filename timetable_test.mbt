@@ -163,6 +163,39 @@ test "route filter and limit apply after service filtering" {
 }
 
 ///|
+test "adjacent departure windows have no gaps or duplicate boundary trips" {
+  let board = @self.load(sample())
+  let early = board.departures(
+    "01",
+    "20261207",
+    "08:00:00",
+    until_time="25:10:00",
+  )
+  let late = board.departures(
+    "01",
+    "20261207",
+    "25:10:00",
+    until_time="25:10:01",
+  )
+  assert_eq(early.map(d => d.stop_sequence), [7, 10])
+  assert_eq(late.map(d => d.stop_sequence), [20])
+  assert_true(
+    board
+    .departures("01", "20261207", "08:00:00", until_time="08:00:00")
+    .is_empty(),
+  )
+  for end in ["7:59:59", "x"] {
+    let message = try {
+      ignore(board.departures("01", "20261207", "08:00:00", until_time=end))
+      ""
+    } catch {
+      Invalid(msg) => msg
+    }
+    assert_true(message.contains("until_time"))
+  }
+}
+
+///|
 test "bad query arguments return a public error" {
   let board = @self.load(sample())
   for
