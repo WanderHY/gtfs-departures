@@ -1,0 +1,179 @@
+///|
+/// A scheduled pickup. Times are relative to the caller's service date.
+#derive(Eq, Debug, ToJson)
+pub struct Departure {
+  stop_id : String
+  route_id : String
+  trip_id : String
+  service_id : String
+  headsign : String
+  stop_sequence : Int32
+  departure_time : String
+  seconds_since_start : Int32
+  pickup_type : Int32
+}
+
+///|
+pub struct Timetable {
+  priv stops : Map[String, Array[Departure]]
+  priv services : Map[String, Service]
+}
+
+///|
+priv struct Trip {
+  route : String
+  service : String
+  headsign : String
+  sequences : Set[Int32]
+}
+
+///|
+/// Build a station index from decoded GTFS Schedule text files.
+pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
+  if files.contains("frequencies.txt") {
+    if !table(files, "frequencies.txt", ["trip_id"]).rows.is_empty() {
+      raise Invalid("frequencies.txt: frequency-based trips are unsupported")
+    }
+  }
+  let service_index = services(files)
+  let locations = table(files, "stops.txt", ["stop_id"])
+  let stops : Map[String, Array[Departure]] = Map([])
+  for row in locations.rows {
+    let id = locations.id(row, "stop_id")
+    if stops.contains(id) {
+      raise Invalid("stops.txt:\{row.line}: duplicate stop_id \{id}")
+    }
+    stops[id] = []
+  }
+  let journeys = table(files, "trips.txt", ["trip_id", "route_id", "service_id"])
+  let trips : Map[String, Trip] = Map([])
+  for row in journeys.rows {
+    let id = journeys.id(row, "trip_id")
+    let service = journeys.id(row, "service_id")
+    if !service_index.contains(service) {
+      raise Invalid("trips.txt:\{row.line}: unknown service \{service}")
+    }
+    if trips.contains(id) {
+      raise Invalid("trips.txt:\{row.line}: duplicate trip_id \{id}")
+    }
+    trips[id] = {
+      route: journeys.id(row, "route_id"),
+      service,
+      headsign: journeys.field(row, "trip_headsign"),
+      sequences: Set([]),
+    }
+  }
+  let times = table(files, "stop_times.txt", [
+    "trip_id", "stop_id", "stop_sequence", "departure_time",
+  ])
+  for row in times.rows {
+    let ctx = "stop_times.txt:\{row.line}"
+    let trip_id = times.id(row, "trip_id")
+    guard trips.get(trip_id) is Some(trip) else {
+      raise Invalid("\{ctx}: unknown trip \{trip_id}")
+    }
+    let stop_id = times.id(row, "stop_id")
+    guard stops.get(stop_id) is Some(board) else {
+      raise Invalid("\{ctx}: unknown stop \{stop_id}")
+    }
+    let sequence = decimal(times.field(row, "stop_sequence")[:], ctx)
+    if trip.sequences.contains(sequence) {
+      raise Invalid("\{ctx}: duplicate trip_id/stop_sequence")
+    }
+    trip.sequences.insert(sequence)
+    if times.field(row, "start_pickup_drop_off_window") != "" ||
+      times.field(row, "end_pickup_drop_off_window") != "" {
+      raise Invalid("\{ctx}: on-demand windows are unsupported")
+    }
+    let pickup = match times.field(row, "pickup_type") {
+      "" | "0" => 0
+      "1" => 1
+      "2" => 2
+      "3" => 3
+      _ => raise Invalid("\{ctx}: invalid pickup_type")
+    }
+    let time = times.field(row, "departure_time")
+    if time.is_empty() {
+      continue
+    }
+    let at = seconds(time, ctx)
+    if pickup == 1 {
+      continue
+    }
+    let override_name = times.field(row, "stop_headsign")
+    board.push({
+      stop_id,
+      trip_id,
+      route_id: trip.route,
+      service_id: trip.service,
+      headsign: if override_name.is_empty() {
+        trip.headsign
+      } else {
+        override_name
+      },
+      stop_sequence: sequence,
+      departure_time: time,
+      seconds_since_start: at,
+      pickup_type: pickup,
+    })
+  }
+  for _, board in stops {
+    board.sort_by((a, b) => {
+      let dt = a.seconds_since_start.compare(b.seconds_since_start)
+      if dt != 0 {
+        return dt
+      }
+      let order = a.trip_id[:].lexical_compare(b.trip_id[:])
+      if order != 0 {
+        order
+      } else {
+        a.stop_sequence.compare(b.stop_sequence)
+      }
+    })
+  }
+  { stops, services: service_index, }
+}
+
+///|
+/// Return up to limit boardable departures on one service date, from time inclusive.
+pub fn Timetable::departures(
+  self : Timetable,
+  stop_id : String,
+  service_date : String,
+  from_time : String,
+  limit~ : Int32 = 10,
+  route_id? : String,
+) -> Array[Departure] raise FeedError {
+  guard self.stops.get(stop_id) is Some(board) else {
+    raise Invalid("Unknown stop_id: " + stop_id)
+  }
+  if limit < 0 {
+    raise Invalid("limit must be nonnegative")
+  }
+  let date = day(service_date, "service_date")
+  let at = seconds(from_time, "from_time")
+  let mut low = 0
+  let mut high = board.length()
+  while low < high {
+    let mid = low + (high - low) / 2
+    if board[mid].seconds_since_start < at {
+      low = mid + 1
+    } else {
+      high = mid
+    }
+  }
+  let result = []
+  for i in low..<board.length() {
+    if result.length() == limit {
+      break
+    }
+    let dep = board[i]
+    if route_id is Some(route) && dep.route_id != route {
+      continue
+    }
+    if self.services[dep.service_id].active(date) {
+      result.push(dep)
+    }
+  }
+  result
+}

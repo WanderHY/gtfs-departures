@@ -1,0 +1,8 @@
+import {
+  "2515050242/wayfarer",
+  "moonbitlang/core/string",
+}
+
+import {
+  "WanderHY/gtfs-departures" @self,
+} for "test"

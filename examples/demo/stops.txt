@@ -1,0 +1,3 @@
+stop_id,stop_name,stop_lat,stop_lon
+A,Central,31.2304,121.4737
+B,Riverside,31.2450,121.5100

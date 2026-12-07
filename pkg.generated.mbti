@@ -1,0 +1,38 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "WanderHY/gtfs-departures"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn load(Map[String, String]) -> Timetable raise FeedError
+
+// Errors
+pub(all) suberror FeedError {
+  Invalid(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct Departure {
+  stop_id : String
+  route_id : String
+  trip_id : String
+  service_id : String
+  headsign : String
+  stop_sequence : Int32
+  departure_time : String
+  seconds_since_start : Int32
+  pickup_type : Int32
+}
+
+pub struct Timetable {
+  // private fields
+}
+pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String) -> Array[Departure] raise FeedError
+
+// Type aliases
+
+// Traits

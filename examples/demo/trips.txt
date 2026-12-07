@@ -1,0 +1,4 @@
+route_id,service_id,trip_id,trip_headsign
+R1,WK,day,Riverside
+R1,WK,night,Riverside
+R1,EX,special,Riverside Express
