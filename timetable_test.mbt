@@ -461,3 +461,34 @@ test "bad source rows are rejected with their source name" {
     assert_true(error.contains(name))
   }
 }
+
+///|
+test "CSV diagnostics distinguish field counts, header fields and text positions" {
+  let files = sample()
+  for
+    (source, detail) in [
+      ("", "empty CSV"),
+      ("stop_id,,name", "empty header at line 1, field 2"),
+      ("stop_id,\"x\ny\",\"x\ny\"", "duplicate header \"x\\ny\" at field 3"),
+      ("stop_id,stop_name\nB\"bad,C", "unexpected quote at line 2, column 2"),
+      (
+        "stop_id,stop_name\nA,\"east\"z", "unexpected character after closing quote at line 2, column 9",
+      ),
+      (
+        "stop_id,stop_name\nA,\"east\nside", "unclosed quote starting at line 2, column 3",
+      ),
+      (
+        "stop_id,stop_name\nA,\"East\nGate\"\nB,West,extra", "record starting at line 4 has 3 fields, expected 2",
+      ),
+      ("stop_id,stop_name\nA,B\rX", "expected LF after CR at line 2, column 4"),
+    ] {
+    files["stops.txt"] = source
+    let message = try {
+      ignore(@self.load(files))
+      ""
+    } catch {
+      Invalid(msg) => msg
+    }
+    assert_eq(message, "stops.txt: " + detail)
+  }
+}

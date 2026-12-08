@@ -19,13 +19,20 @@ fn table(
     Err(error) => {
       let message = match error {
         EmptyDocument => "empty CSV"
-        DuplicateHeader(name~, ..) => "duplicate header " + name
-        EmptyHeader(line~, ..)
-        | UnexpectedQuote(line~, ..)
-        | CharactersAfterQuote(line~, ..)
-        | UnterminatedQuote(line~, ..)
-        | RowWidthMismatch(line~, ..)
-        | InvalidLineEnding(line~, ..) => "invalid CSV at line \{line}"
+        DuplicateHeader(name~, column~) =>
+          "duplicate header \{Json::string(name).stringify()} at field \{column}"
+        EmptyHeader(line~, column~) =>
+          "empty header at line \{line}, field \{column}"
+        UnexpectedQuote(line~, column~) =>
+          "unexpected quote at line \{line}, column \{column}"
+        CharactersAfterQuote(line~, column~) =>
+          "unexpected character after closing quote at line \{line}, column \{column}"
+        UnterminatedQuote(line~, column~) =>
+          "unclosed quote starting at line \{line}, column \{column}"
+        RowWidthMismatch(line~, expected~, actual~) =>
+          "record starting at line \{line} has \{actual} fields, expected \{expected}"
+        InvalidLineEnding(line~, column~) =>
+          "expected LF after CR at line \{line}, column \{column}"
       }
       raise Invalid("\{name}: \{message}")
     }
