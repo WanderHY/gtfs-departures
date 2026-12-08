@@ -230,6 +230,14 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
     guard trips.get(trip_id) is Some(trip) else {
       raise Invalid("\{ctx}: unknown trip \{trip_id}")
     }
+    if times.field(row, "location_group_id") != "" {
+      raise Invalid(
+        "\{ctx}: location_group_id is unsupported in fixed-stop queries",
+      )
+    }
+    if times.field(row, "location_id") != "" {
+      raise Invalid("\{ctx}: location_id is unsupported in fixed-stop queries")
+    }
     let stop_id = times.id(row, "stop_id")
     guard stops.get(stop_id) is Some(board) else {
       raise Invalid("\{ctx}: unknown stop \{stop_id}")

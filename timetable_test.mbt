@@ -307,6 +307,31 @@ test "holiday exceptions, weekday and inclusive date boundaries" {
 }
 
 ///|
+test "reject zone and group boarding locations instead of indexing a conflicting stop" {
+  let files = sample()
+  for field in ["location_group_id", "location_id"] {
+    let header = "trip_id,stop_id,stop_sequence,departure_time," + field + "\n"
+    files["stop_times.txt"] = header + "B,01,1,08:00:00,"
+    assert_eq(
+      @self.load(files).departures("01", "20261207", "00:00:00").length(),
+      1,
+    )
+    for stop in ["01", ""] {
+      files["stop_times.txt"] = header + "B," + stop + ",1,08:00:00,z"
+      let message = try {
+        ignore(@self.load(files))
+        ""
+      } catch {
+        Invalid(msg) => msg
+      }
+      assert_true(
+        message.contains("stop_times.txt:2:") && message.contains(field),
+      )
+    }
+  }
+}
+
+///|
 test "inspect active calendar services independently of trips and stop times" {
   let files = sample()
   files["calendar_dates.txt"] = files["calendar_dates.txt"] + "\nAUX,20261208,1"

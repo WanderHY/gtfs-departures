@@ -56,6 +56,8 @@ fn next_two(files : Map[String, String]) -> Array[@gtfs.Departure] raise @gtfs.F
 
 ## 查询约定
 
+- 定点站次使用 `stop_id`。固定站台记录同时填写了按需区域 `location_id` 或站组 `location_group_id` 时，加载器会指出源行和冲突字段。这两列留空时，仍可正常查询该站台。[GTFS 站次位置约束](https://gtfs.org/documentation/schedule/reference/#stop_timestxt)
+
 - 每条结果保留原始 `timepoint`。值为 `0` 表示估算时间，站牌可显示“约 08:05”；`1` 表示精确的计划时间；空值表示该行未标注。整份数据均未标注时，规范约定按精确计划时间处理。[GTFS stop_times.txt](https://gtfs.org/documentation/schedule/reference/#stop_timestxt)
 - 加载时按同一行程的数值站序核对所有已填写的到发时刻，包括仅下车站、仅填写到站时间的站次，以及中间隔有空白时刻的站次。相邻站允许同一时刻。时间倒退会报告源行、行程和站序；CSV 文件行可以乱序。
 
