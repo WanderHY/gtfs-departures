@@ -18,6 +18,32 @@ fn sample() -> Map[String, String] {
 }
 
 ///|
+test "previous pickups include ties at the anchor and respect service-day limits" {
+  let board = @self.load(sample())
+  let rows = board.departures("01", "20261207", "08:00:00", previous=true)
+  assert_eq(rows.map(d => d.trip_id), ["B", "A"])
+  assert_true(
+    board.departures("01", "20261207", "07:59:59", previous=true).is_empty(),
+  )
+  assert_true(
+    board
+    .departures("01", "20261207", "25:10:00", previous=true, limit=0)
+    .is_empty(),
+  )
+  let night = board.departures(
+    "01",
+    "20261207",
+    "99:59:59",
+    previous=true,
+    route_id="R",
+    limit=1,
+  )
+  assert_eq(night.map(d => (d.trip_id, d.stop_sequence)), [("B", 20)])
+  let holiday = board.departures("01", "20261208", "25:10:00", previous=true)
+  assert_eq(holiday.map(d => d.trip_id), ["E"])
+}
+
+///|
 test "validate optional route catalog without requiring it in minimal feeds" {
   let files = sample()
   files["routes.txt"] = "route_id\nQ\nR"

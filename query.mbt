@@ -346,6 +346,8 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
 /// Query a stop/platform or all direct platforms of a station. The returned
 /// stop_id identifies the boarding platform. The service-day time is inclusive.
 /// An optional until_time ends the window just before that service-day time.
+/// With previous=true, start at or before from_time and return the latest
+/// pickups first (reverse board order, including ties).
 pub fn Timetable::departures(
   self : Timetable,
   stop_id : String,
@@ -356,6 +358,7 @@ pub fn Timetable::departures(
   direction_id? : Int32,
   until_time? : String,
   regular_pickup_only~ : Bool = false,
+  previous~ : Bool = false,
 ) -> Array[Departure] raise FeedError {
   guard self.stops.get(stop_id) is Some(index) else {
     raise Invalid("Unknown stop_id: " + stop_id)
@@ -375,6 +378,9 @@ pub fn Timetable::departures(
   }
   let end = match until_time {
     Some(value) => {
+      if previous {
+        raise Invalid("until_time cannot be combined with previous")
+      }
       let end = seconds(value, "until_time")
       if end < at {
         raise Invalid("until_time precedes from_time")
@@ -387,22 +393,25 @@ pub fn Timetable::departures(
     return []
   }
   let board = index.departures
+  // Integer seconds: the first departure strictly after at is the lower
+  // bound for at + 1. Its predecessor includes ties at the reference time.
+  let boundary = if previous { at + 1 } else { at }
   let mut low = 0
   let mut high = board.length()
   while low < high {
     let mid = low + (high - low) / 2
-    if board[mid].seconds_since_start < at {
+    if board[mid].seconds_since_start < boundary {
       low = mid + 1
     } else {
       high = mid
     }
   }
   let result = []
-  for i in low..<board.length() {
-    if result.length() == limit {
-      break
-    }
+  let mut i = if previous { low - 1 } else { low }
+  let step = if previous { -1 } else { 1 }
+  while i >= 0 && i < board.length() && result.length() < limit {
     let dep = board[i]
+    i += step
     if end is Some(bound) && dep.seconds_since_start >= bound {
       break
     }

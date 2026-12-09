@@ -44,7 +44,7 @@ pub struct Timetable {
   // private fields
 }
 pub fn Timetable::active_service_ids(Self, String) -> Array[String] raise FeedError
-pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String, direction_id? : Int32, until_time? : String, regular_pickup_only? : Bool) -> Array[Departure] raise FeedError
+pub fn Timetable::departures(Self, String, String, String, limit? : Int32, route_id? : String, direction_id? : Int32, until_time? : String, regular_pickup_only? : Bool, previous? : Bool) -> Array[Departure] raise FeedError
 pub fn Timetable::stop_info(Self, String) -> StopInfo?
 
 // Type aliases

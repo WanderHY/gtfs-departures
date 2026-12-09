@@ -40,6 +40,17 @@ assert [(r["trip_id"], r["pickup_type"]) for r in east] == [("early", 2), ("nigh
 night, = run(*evening, "--direction", "0", "--regular-only", feed=festival)
 assert (night["trip_id"], night["stop_id"], night["departure_time"]) == ("night", "F1", "24:05:00")
 assert run("H", "20261213", "00:00:00", feed=festival) == []
+for anchor, expected in [("23:49:59", []), ("23:50:00", ["early"]),
+                         ("24:04:59", ["west", "early"]), ("24:05:00", ["night", "west", "early"])]:
+    previous = run("H", "20261212", anchor, "--previous", feed=festival)
+    assert [r["trip_id"] for r in previous] == expected
+last, = run("H", "20261212", "24:10:00", "--previous", "--route", "F", "--direction", "0",
+            "--regular-only", "--limit", "1", feed=festival)
+assert (last["trip_id"], last["stop_id"], last["departure_time"]) == ("night", "F1", "24:05:00")
+assert run("F1", "20261212", "24:04:59", "--previous", "--regular-only", feed=festival) == []
+assert run("H", "20261213", "00:10:00", "--previous", feed=festival) == []
+assert "until_time" in run(*evening, "--previous", "--until", "24:05:00", feed=festival, status=2)
+assert "Repeated option" in run(*evening, "--previous", "--previous", feed=festival, status=2)
 for invalid_path in [festival / "absent", festival / "trips.txt"]:
     assert str(invalid_path) in run("H", "20261212", "00:00:00", feed=invalid_path, status=2)
 

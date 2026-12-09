@@ -15,6 +15,7 @@ fn run(
   let mut direction = None
   let mut until = None
   let mut regular = false
+  let mut previous = false
   let seen = Set([])
   let mut rest = options
   while !rest.is_empty() {
@@ -35,6 +36,10 @@ fn run(
       continue
     }
     match rest {
+      ["--previous", .. tail] => {
+        previous = true
+        rest = tail
+      }
       ["--regular-only", .. tail] => {
         regular = true
         rest = tail
@@ -107,6 +112,7 @@ fn run(
     direction_id?=direction,
     until_time?=until,
     regular_pickup_only=regular,
+    previous~,
   )
   println(@json.to_json(rows).stringify(indent=2))
 }
@@ -114,7 +120,7 @@ fn run(
 ///|
 fn main {
   let args = @env.args()
-  let usage = "Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE FROM_TIME [--route ID [--direction 0|1]] [--until TIME] [--limit N] [--regular-only]"
+  let usage = "Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE REFERENCE_TIME [--route ID [--direction 0|1]] [--until TIME | --previous] [--limit N] [--regular-only]"
   match args[2:] {
     ["--help"] | ["-h"] => println(usage)
     [dir, stop, date, time, .. options] =>
