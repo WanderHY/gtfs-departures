@@ -307,6 +307,56 @@ test "holiday exceptions, weekday and inclusive date boundaries" {
 }
 
 ///|
+test "mixed boards check each service for the requested operating date" {
+  let files = sample()
+  files["stop_times.txt"] = "trip_id,stop_id,stop_sequence,departure_time\nE,01,1,08:00:00\nE,01,2,08:01:00\nA,01,1,08:02:00\nB,01,1,08:03:00\nE,01,3,08:04:00"
+  let board = @self.load(files)
+  for
+    (date, expected) in [
+      ("20261208", ["E", "E", "E"]),
+      ("20261207", ["A", "B"]),
+      ("20261208", ["E", "E", "E"]),
+    ] {
+    assert_eq(
+      board.departures("01", date, "08:00:00").map(d => d.trip_id),
+      expected,
+    )
+  }
+  assert_eq(
+    board
+    .departures("01", "20261207", "08:00:00", route_id="R", limit=1)
+    .map(d => d.trip_id),
+    ["B"],
+  )
+}
+
+///|
+test "single-calendar station respects exceptions and still validates inactive queries" {
+  let files = sample()
+  files["stops.txt"] = "stop_id,location_type,parent_station\n01,0,H\n02,0,H\nH,1,"
+  files["stop_times.txt"] = "trip_id,stop_id,stop_sequence,departure_time\nA,01,1,08:00:00\nB,02,1,09:00:00"
+  let board = @self.load(files)
+  for
+    (date, expected) in [
+      ("20261207", ["A", "B"]),
+      ("20261208", []),
+      ("20261209", ["A", "B"]),
+    ] {
+    assert_eq(
+      board.departures("H", date, "08:00:00").map(d => d.trip_id),
+      expected,
+    )
+  }
+  let error = try {
+    ignore(board.departures("H", "20261208", "08:00:00", until_time="07:00:00"))
+    ""
+  } catch {
+    Invalid(msg) => msg
+  }
+  assert_true(error.contains("until_time"))
+}
+
+///|
 test "reject zone and group boarding locations instead of indexing a conflicting stop" {
   let files = sample()
   for field in ["location_group_id", "location_id"] {

@@ -21,9 +21,15 @@ pub struct Departure {
 
 ///|
 pub struct Timetable {
-  priv stops : Map[String, Array[Departure]]
+  priv stops : Map[String, StopBoard]
   priv locations : Map[String, StopInfo]
   priv services : Map[String, Service]
+}
+
+///|
+priv struct StopBoard {
+  departures : Array[Departure]
+  shared_calendar : Service?
 }
 
 ///|
@@ -313,7 +319,7 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
   for id, trip in trips {
     trip.check_order(id)
   }
-  for _, board in stops {
+  let boards = stops.map((_id, board) => {
     board.sort_by((a, b) => {
       let dt = a.seconds_since_start.compare(b.seconds_since_start)
       if dt != 0 {
@@ -326,8 +332,14 @@ pub fn load(files : Map[String, String]) -> Timetable raise FeedError {
         a.stop_sequence.compare(b.stop_sequence)
       }
     })
-  }
-  { stops, locations: details, services: service_index, }
+    let shared_calendar = match board {
+      [first, ..] if board.iter().all(d => d.service_id == first.service_id) =>
+        Some(service_index[first.service_id])
+      _ => None
+    }
+    StopBoard::{ departures: board, shared_calendar, }
+  })
+  { stops: boards, locations: details, services: service_index, }
 }
 
 ///|
@@ -345,7 +357,7 @@ pub fn Timetable::departures(
   until_time? : String,
   regular_pickup_only~ : Bool = false,
 ) -> Array[Departure] raise FeedError {
-  guard self.stops.get(stop_id) is Some(board) else {
+  guard self.stops.get(stop_id) is Some(index) else {
     raise Invalid("Unknown stop_id: " + stop_id)
   }
   if limit < 0 {
@@ -371,6 +383,10 @@ pub fn Timetable::departures(
     }
     None => None
   }
+  if index.shared_calendar is Some(calendar) && !calendar.active(date) {
+    return []
+  }
+  let board = index.departures
   let mut low = 0
   let mut high = board.length()
   while low < high {
@@ -399,7 +415,8 @@ pub fn Timetable::departures(
     if regular_pickup_only && dep.pickup_type != 0 {
       continue
     }
-    if self.services[dep.service_id].active(date) {
+    if index.shared_calendar is Some(_) ||
+      self.services[dep.service_id].active(date) {
       result.push(dep)
     }
   }

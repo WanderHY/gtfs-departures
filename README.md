@@ -56,6 +56,8 @@ fn next_two(files : Map[String, String]) -> Array[@gtfs.Departure] raise @gtfs.F
 
 ## 查询约定
 
+- 当站点或整站的全部可上车班次使用同一个 `service_id` 时，查询只需检查一次该运营日历。周历、临时加班和停班例外照常生效；混合多个服务的车站按班次核对。
+
 - 导入错误会指出源文件。若记录字段数不对，诊断给出这条记录开始的物理行、实际和期望的字段数；若引号未闭合，诊断指向起始引号的行列。带换行的引号字段也按源文件的物理行计数。
 
 - 定点站次使用 `stop_id`。固定站台记录同时填写了按需区域 `location_id` 或站组 `location_group_id` 时，加载器会指出源行和冲突字段。这两列留空时，仍可正常查询该站台。[GTFS 站次位置约束](https://gtfs.org/documentation/schedule/reference/#stop_timestxt)
