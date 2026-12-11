@@ -42,6 +42,14 @@ moon run cmd/main -- examples/festival H 20261212 24:00:00
 
 ## 查上一班和末班车
 
+已知站名时，可在一次调用中查询班次，省去手动抄写 ID。例如下面的命令查到 F1 站台 24:05 的夜班：
+
+```sh
+moon run cmd/main -- examples/festival "Festival Hall" 20261212 24:10:00 --by-name --previous --limit 1
+```
+
+库调用可先用 `timetable.resolve_stop(query)` 取得站点。精确 ID、完整站名和站名片段按此顺序匹配；最高优先级有多个候选时，查询会提示候选 ID。例如搜索 `platform` 会匹配 F1 和 F2，此时可用 `--find-stop` 查看候选详情。
+
 节庆接驳站 H 有两个站台。要查活动结束时最近一班无需预约的车，在仓库源码中运行：
 
 ```sh

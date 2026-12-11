@@ -16,6 +16,7 @@ fn run(
   let mut until = None
   let mut regular = false
   let mut previous = false
+  let mut by_name = false
   let seen = Set([])
   let mut rest = options
   while !rest.is_empty() {
@@ -36,6 +37,10 @@ fn run(
       continue
     }
     match rest {
+      ["--by-name", .. tail] => {
+        by_name = true
+        rest = tail
+      }
       ["--previous", .. tail] => {
         previous = true
         rest = tail
@@ -79,8 +84,10 @@ fn run(
       _ => raise @gtfs.Invalid("Unknown option: " + flag)
     }
   }
-  let rows = load_directory(dir).departures(
-    stop,
+  let board = load_directory(dir)
+  let stop_id = if by_name { board.resolve_stop(stop).stop_id } else { stop }
+  let rows = board.departures(
+    stop_id,
     date,
     time,
     limit~,
@@ -125,7 +132,7 @@ fn load_directory(dir : String) -> @gtfs.Timetable raise @gtfs.FeedError {
 fn main {
   let args = @env.args()
   let usage =
-    #|Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE REFERENCE_TIME [--route ID [--direction 0|1]] [--until TIME | --previous] [--limit N] [--regular-only]
+    #|Usage: moon run cmd/main -- FEED_DIRECTORY STOP SERVICE_DATE REFERENCE_TIME [--by-name] [--route ID [--direction 0|1]] [--until TIME | --previous] [--limit N] [--regular-only]
     #|       moon run cmd/main -- FEED_DIRECTORY --find-stop NAME_OR_ID
   match args[2:] {
     ["--help"] | ["-h"] => println(usage)

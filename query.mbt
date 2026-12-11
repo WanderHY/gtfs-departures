@@ -56,6 +56,40 @@ pub fn Timetable::find_stops(
   self : Timetable,
   query : String,
 ) -> Array[StopInfo] raise FeedError {
+  self.ranked_stops(query).map(entry => entry.1)
+}
+
+///|
+/// Select the unique best match using the same ranks as find_stops.
+pub fn Timetable::resolve_stop(
+  self : Timetable,
+  query : String,
+) -> StopInfo raise FeedError {
+  let matches = self.ranked_stops(query)
+  guard matches is [(rank, stop), ..] else {
+    raise Invalid(
+      "No station or platform matches " + Json::string(query).stringify(),
+    )
+  }
+  if matches.length() > 1 && matches[1].0 == rank {
+    raise Invalid(
+      "Ambiguous stop " +
+      Json::string(query).stringify() +
+      ": " +
+      Json::string(stop.stop_id).stringify() +
+      " and " +
+      Json::string(matches[1].1.stop_id).stringify() +
+      " both match. Use --find-stop to list candidates, then query by stop ID.",
+    )
+  }
+  stop
+}
+
+///|
+fn Timetable::ranked_stops(
+  self : Timetable,
+  query : String,
+) -> Array[(Int32, StopInfo)] raise FeedError {
   let text = query.trim().to_owned()
   guard !text.is_empty() else {
     raise Invalid("Stop search requires a name or ID")
@@ -82,7 +116,7 @@ pub fn Timetable::find_stops(
       a.0.compare(b.0)
     }
   })
-  matches.map(entry => entry.1)
+  matches
 }
 
 ///|

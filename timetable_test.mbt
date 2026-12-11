@@ -26,6 +26,15 @@ test "stop discovery ranks IDs and names and returns only stations and platforms
     "Central", "01", "T", "S",
   ])
   assert_eq(board.find_stops("中央").map(s => s.stop_id), ["S"])
+  assert_eq(board.resolve_stop("Central").stop_id, "Central")
+  assert_eq(board.resolve_stop("中央").stop_id, "S")
+  let ambiguous = try {
+    ignore(board.resolve_stop("central"))
+    ""
+  } catch {
+    Invalid(message) => message
+  }
+  assert_true(ambiguous.contains("\"01\" and \"T\""))
   assert_eq(board.find_stops("ENT"), board.find_stops("ent"))
   assert_true(board.find_stops("unknown").is_empty())
   let blank = try {

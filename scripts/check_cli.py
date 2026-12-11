@@ -38,6 +38,13 @@ assert [s["stop_id"] for s in run("--find-stop", "PLATFORM", feed=festival)] == 
 assert run("--find-stop", "absent", feed=festival) == []
 assert "name or ID" in run("--find-stop", " ", feed=festival, status=2)
 assert run(station_match["stop_id"], "20261212", "24:00:00", feed=festival)[0]["trip_id"] == "night"
+reverse = ("20261212", "24:10:00", "--previous", "--route", "F", "--direction", "0", "--limit", "1")
+assert run("festival hall", *reverse, "--by-name", feed=festival) == run("H", *reverse, feed=festival)
+assert run("eastbound", *reverse, "--by-name", feed=festival) == run("F1", *reverse, feed=festival)
+assert "Unknown stop_id" in run("festival hall", *reverse, feed=festival, status=2)
+assert "No station or platform" in run("missing", *reverse, "--by-name", feed=festival, status=2)
+ambiguous = run("platform", *reverse, "--by-name", feed=festival, status=2)
+assert "Ambiguous" in ambiguous and '"F1" and "F2"' in ambiguous
 evening = ("H", "20261212", "23:45:00", "--route", "F")
 west, = run(*evening, "--direction", "1", "--limit", "1", feed=festival)
 assert (west["trip_id"], west["route_label"], west["stop_id"], west["departure_time"]) == ("west", "007", "F2", "23:55:00")
