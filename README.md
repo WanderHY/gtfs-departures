@@ -29,6 +29,17 @@ moon run cmd/main -- examples/demo CENTRAL 20261207 08:00:00 --route R1 --until 
 
 起始时刻包含在结果中，结束时刻排除。线路 ID 以 `--` 开头时，用 `--route=ID` 传入。已知站点当日没有符合条件的班次时返回空数组。站点未知、参数或数据错误时，诊断写入标准错误，退出码为 2。
 
+## 从站名找到发车站台
+
+只知道站名时，可以先在仓库源码中运行：
+
+```sh
+moon run cmd/main -- examples/festival --find-stop "Festival Hall"
+moon run cmd/main -- examples/festival H 20261212 24:00:00
+```
+
+第一条返回整站 ID `H`，第二条用这个 ID 查到 F1 站台 24:05 的 `night`。搜索 `platform` 会列出 F1 和 F2，同时给出站台号和所属车站。库入口为 `timetable.find_stops(query)`，支持按站名片段查找或按原始 ID 精确查找。精确 ID 优先，其次为完整站名，再次为部分站名；同级按 ID 排列。结果包括车站和站台，无匹配时返回空数组。
+
 ## 查上一班和末班车
 
 节庆接驳站 H 有两个站台。要查活动结束时最近一班无需预约的车，在仓库源码中运行：

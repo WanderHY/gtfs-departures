@@ -11,12 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "_build/js/release/build/cmd/main/main.js"
 
 
-def run(stop, date, start, *options, status=0, feed=ROOT / "examples/demo"):
+def run(*args, status=0, feed=ROOT / "examples/demo"):
     result = subprocess.run(
-        ["node", str(CLI), str(feed), stop, date, start, *options],
+        ["node", str(CLI), str(feed), *args],
         capture_output=True, encoding="utf-8", timeout=15,
     )
-    assert result.returncode == status, (date, result.stdout, result.stderr)
+    assert result.returncode == status, (args, result.stdout, result.stderr)
     if status:
         assert not result.stdout and result.stderr
         return result.stderr
@@ -32,6 +32,12 @@ for number in range(1, 32):
     assert [row["trip_id"] for row in run("A", day.strftime("%Y%m%d"), "0:00:00")] == expected
 
 festival = ROOT / "examples/festival"
+station_match, = run("--find-stop", "festival hall", feed=festival)
+assert (station_match["stop_id"], station_match["location_type"]) == ("H", "1")
+assert [s["stop_id"] for s in run("--find-stop", "PLATFORM", feed=festival)] == ["F1", "F2"]
+assert run("--find-stop", "absent", feed=festival) == []
+assert "name or ID" in run("--find-stop", " ", feed=festival, status=2)
+assert run(station_match["stop_id"], "20261212", "24:00:00", feed=festival)[0]["trip_id"] == "night"
 evening = ("H", "20261212", "23:45:00", "--route", "F")
 west, = run(*evening, "--direction", "1", "--limit", "1", feed=festival)
 assert (west["trip_id"], west["route_label"], west["stop_id"], west["departure_time"]) == ("west", "007", "F2", "23:55:00")

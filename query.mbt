@@ -50,6 +50,42 @@ pub fn Timetable::stop_info(self : Timetable, stop_id : String) -> StopInfo? {
 }
 
 ///|
+/// Find stations and platforms by exact ID or a substring of the stop name.
+/// Exact IDs precede exact names, then other matches. Ties use stop_id.
+pub fn Timetable::find_stops(
+  self : Timetable,
+  query : String,
+) -> Array[StopInfo] raise FeedError {
+  let text = query.trim().to_owned()
+  guard !text.is_empty() else {
+    raise Invalid("Stop search requires a name or ID")
+  }
+  let needle = text.to_lower()
+  let matches : Array[(Int32, StopInfo)] = []
+  for id, info in self.locations {
+    if info.location_type != "0" && info.location_type != "1" {
+      continue
+    }
+    if id == text {
+      matches.push((0, info))
+      continue
+    }
+    let name = info.stop_name.to_lower()
+    if name.contains(needle) {
+      matches.push((if name == needle { 1 } else { 2 }, info))
+    }
+  }
+  matches.sort_by((a, b) => {
+    if a.0 == b.0 {
+      a.1.stop_id[:].lexical_compare(b.1.stop_id[:])
+    } else {
+      a.0.compare(b.0)
+    }
+  })
+  matches.map(entry => entry.1)
+}
+
+///|
 /// Return active calendar service IDs in lexical order, including services
 /// whose trips do not pick up passengers at the requested network's stops.
 pub fn Timetable::active_service_ids(

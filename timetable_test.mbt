@@ -18,6 +18,26 @@ fn sample() -> Map[String, String] {
 }
 
 ///|
+test "stop discovery ranks IDs and names and returns only stations and platforms" {
+  let files = sample()
+  files["stops.txt"] = "stop_id,stop_name,location_type,parent_station\nS,中央 Central,1,\nT,Central,0,S\n01,CENTRAL,0,S\n02,Other,0,\nCentral,Other,0,\nENT,Central,2,S"
+  let board = @self.load(files)
+  assert_eq(board.find_stops(" Central ").map(s => s.stop_id), [
+    "Central", "01", "T", "S",
+  ])
+  assert_eq(board.find_stops("中央").map(s => s.stop_id), ["S"])
+  assert_eq(board.find_stops("ENT"), board.find_stops("ent"))
+  assert_true(board.find_stops("unknown").is_empty())
+  let blank = try {
+    ignore(board.find_stops("  "))
+    false
+  } catch {
+    Invalid(_) => true
+  }
+  assert_true(blank)
+}
+
+///|
 test "previous pickups include ties at the anchor and respect service-day limits" {
   let board = @self.load(sample())
   let rows = board.departures("01", "20261207", "08:00:00", previous=true)

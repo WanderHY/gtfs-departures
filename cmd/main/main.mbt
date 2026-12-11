@@ -79,6 +79,22 @@ fn run(
       _ => raise @gtfs.Invalid("Unknown option: " + flag)
     }
   }
+  let rows = load_directory(dir).departures(
+    stop,
+    date,
+    time,
+    limit~,
+    route_id?=route,
+    direction_id?=direction,
+    until_time?=until,
+    regular_pickup_only=regular,
+    previous~,
+  )
+  println(@json.to_json(rows).stringify(indent=2))
+}
+
+///|
+fn load_directory(dir : String) -> @gtfs.Timetable raise @gtfs.FeedError {
   let is_directory = @fs.is_dir(dir) catch {
     _ => raise @gtfs.Invalid("Cannot open GTFS directory: " + dir)
   }
@@ -102,27 +118,24 @@ fn run(
       _ => raise @gtfs.Invalid("Invalid UTF-8: " + path)
     }
   }
-  let board = @gtfs.load(files)
-  let rows = board.departures(
-    stop,
-    date,
-    time,
-    limit~,
-    route_id?=route,
-    direction_id?=direction,
-    until_time?=until,
-    regular_pickup_only=regular,
-    previous~,
-  )
-  println(@json.to_json(rows).stringify(indent=2))
+  @gtfs.load(files)
 }
 
 ///|
 fn main {
   let args = @env.args()
-  let usage = "Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE REFERENCE_TIME [--route ID [--direction 0|1]] [--until TIME | --previous] [--limit N] [--regular-only]"
+  let usage =
+    #|Usage: moon run cmd/main -- FEED_DIRECTORY STOP_ID SERVICE_DATE REFERENCE_TIME [--route ID [--direction 0|1]] [--until TIME | --previous] [--limit N] [--regular-only]
+    #|       moon run cmd/main -- FEED_DIRECTORY --find-stop NAME_OR_ID
   match args[2:] {
     ["--help"] | ["-h"] => println(usage)
+    [dir, "--find-stop", query] =>
+      try {
+        let matches = load_directory(dir).find_stops(query)
+        println(@json.to_json(matches).stringify(indent=2))
+      } catch {
+        Invalid(message) => fail(message)
+      }
     [dir, stop, date, time, .. options] =>
       run(dir, stop, date, time, options) catch {
         Invalid(message) => fail(message)
